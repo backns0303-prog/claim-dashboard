@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>고객클레임 누적관리</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Malgun Gothic','Apple SD Gothic Neo',-apple-system,sans-serif;background:#f0f2f5;color:#1a1a1a;font-size:17px;line-height:1.5;}
+
+/* ── Drop Zone ── */
+#screen-drop{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#f0f7ff 0%,#f0f2f5 100%);}
+.drop-box{background:#fff;border:2px dashed #c5d8ef;border-radius:16px;padding:64px 80px;text-align:center;cursor:pointer;transition:all .2s;min-width:440px;}
+.drop-box:hover,.drop-box.drag{border-color:#4A6FA0;background:#f5f9ff;transform:scale(1.01);}
+.drop-icon{font-size:68px;margin-bottom:18px;}
+.drop-title{font-size:26px;font-weight:700;color:#1a1a1a;margin-bottom:8px;}
+.drop-sub{font-size:17px;color:#888;margin-bottom:24px;line-height:1.8;}
+.drop-btn{display:inline-block;background:#4A6FA0;color:#fff;padding:11px 28px;border-radius:8px;font-size:18px;font-weight:600;font-family:inherit;cursor:pointer;}
+.drop-btn:hover{background:#3A5E8F;}
+
+/* ── Header ── */
+#screen-dash{min-height:100vh;}
+header{background:#fff;border-bottom:1px solid #e5e7eb;padding:0 24px;height:54px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 1px 4px rgba(0,0,0,.04);}
+.h-left{display:flex;align-items:center;gap:12px;}
+.h-left h1{font-size:21px;font-weight:700;color:#1a1a1a;}
+.h-badge{font-size:14px;background:#EAF0F8;color:#3A5A8A;padding:2px 8px;border-radius:4px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.h-right{display:flex;align-items:center;gap:8px;}
+.h-right select{font-size:16px;padding:5px 8px;border:1px solid #d0d7de;border-radius:6px;background:#fff;color:#1a1a1a;cursor:pointer;font-family:inherit;}
+.h-right select:focus{outline:none;border-color:#4A6FA0;}
+.ref-wrap{display:flex;align-items:center;gap:0;border:1px solid #C5D0E0;border-radius:6px;padding:0 4px 0 8px;background:#f0f7ff;}
+.ref-lbl{font-size:14px;color:#4A6FA0;font-weight:600;white-space:nowrap;margin-right:4px;}
+.ref-wrap select{border:none;background:transparent;font-size:16px;color:#1a1a1a;cursor:pointer;font-family:inherit;padding:5px 2px;}
+.ref-wrap select:focus{outline:none;}
+.ref-wrap select+select{border-left:1px solid #C5D0E0;padding-left:6px;margin-left:2px;}
+.btn-sm{font-size:16px;padding:5px 12px;border:1px solid #d0d7de;border-radius:6px;background:#fff;cursor:pointer;color:#555;font-family:inherit;}
+.btn-sm:hover{background:#f5f5f5;}
+
+/* ── Global Filter Bar ── */
+#filter-bar{background:#fff;border-bottom:1px solid #e5e7eb;padding:0 24px;height:46px;display:none;align-items:center;justify-content:space-between;position:sticky;top:54px;z-index:99;box-shadow:0 1px 3px rgba(0,0,0,.03);}
+.fb-l{display:flex;align-items:center;gap:8px;}
+.fb-lbl{font-size:14px;color:#888;}
+.fb-sep{width:1px;height:20px;background:#e5e7eb;margin:0 12px;}
+.fb-kpi-tag{font-size:12px;color:#aaa;background:#f5f5f5;border:1px solid #e8e8e8;border-radius:4px;padding:2px 8px;white-space:nowrap;}
+/* ── Analysis Section Bar ── */
+.analysis-bar{display:flex;align-items:center;justify-content:space-between;background:#f8f9fa;border:1px solid #e5e7eb;border-radius:8px;padding:9px 16px;margin:16px 0 0;}
+
+/* ── Layout ── */
+main{padding:20px 24px;max-width:1600px;margin:0 auto;}
+
+/* ── KPI ── */
+.kpi-row{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:18px;}
+.kpi{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:14px 16px;border-top:3px solid #e5e7eb;}
+.kpi.kpi-time{border-top-color:#4A6FA0;}
+.kpi.kpi-type{border-top-color:#B84848;}
+.kpi.kpi-brand{border-top-color:#7268B8;}
+.kpi-period{font-size:13px;color:#4A6FA0;font-weight:600;letter-spacing:.3px;margin-bottom:2px;}
+.kpi-lbl{font-size:14px;color:#888;font-weight:500;margin-bottom:5px;}
+.kpi-val{font-size:29px;font-weight:700;color:#1a1a1a;line-height:1.1;}
+.kpi-val-sm{font-size:21px !important;}
+.kpi-dlt{font-size:14px;margin-top:6px;font-weight:500;}
+.kpi-dlt.up{color:#B84848;}
+.kpi-dlt.dn{color:#3A9475;}
+.kpi-dlt.eq{color:#aaa;}
+
+/* ── Charts ── */
+.chart-row{display:grid;grid-template-columns:3fr 2fr;gap:12px;margin-bottom:12px;}
+.donut-row{display:flex;gap:2px;padding:0;}
+.donut-item{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0;}
+.donut-canvas-wrap{position:relative;width:100%;height:168px;}
+#brand-donut-row .donut-canvas-wrap,#large-donut-row .donut-canvas-wrap{height:220px;}
+.chart-box.donut-box{align-self:start;}
+.donut-labels{display:flex;flex-wrap:wrap;gap:2px 6px;justify-content:center;padding:0 2px;}
+.donut-lbl-item{display:flex;align-items:center;gap:3px;font-size:13px;color:#555;white-space:nowrap;}
+.donut-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.chart-box{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:16px;}
+.ct{font-size:17px;font-weight:600;color:#333;margin-bottom:8px;}
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px;}
+.li{display:flex;align-items:center;gap:4px;font-size:14px;color:#666;}
+.ld{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+
+/* ── Crosstab ── */
+.xt-wrap{background:#fff;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;margin-top:12px;}
+.xt-top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #f0f0f0;}
+.xt-title{font-size:17px;font-weight:600;color:#333;}
+.xt-ctrls{display:flex;gap:8px;align-items:center;}
+.xt-ctrls label{font-size:16px;color:#888;}
+.xt-ctrls select{font-size:16px;padding:4px 8px;border:1px solid #d0d7de;border-radius:6px;background:#fff;color:#1a1a1a;cursor:pointer;font-family:inherit;}
+.xt-scroll{overflow-x:auto;}
+table.xt{border-collapse:collapse;font-size:16px;table-layout:fixed;width:100%;}
+/* ── 헤더 기본: 스틸 블루 ── */
+table.xt th{position:sticky;top:0;z-index:2;padding:6px;font-size:14px;font-weight:600;background:#3A4F62;color:#fff;border-bottom:2px solid #777777;white-space:nowrap;text-align:center;border-right:1px solid #777777;overflow:hidden;}
+/* ── 구분열 헤더 ── */
+table.xt th.th-fix{width:68px;text-align:center;}
+table.xt th.th-lg{position:sticky;left:0;z-index:4;width:68px;}
+table.xt th.th-mid{position:sticky;left:68px;z-index:4;width:57px;}
+table.xt th.th-sm{position:sticky;left:125px;z-index:4;width:83px;border-right:1.5px solid #777777;}
+/* ── 합계/평균 헤더 ── */
+table.xt th.th-sum-h{width:46px;border-right:1.5px solid #777777;}
+table.xt th.th-avg-h{width:46px;border-right:1.5px solid #777777;}
+table.xt th.th-prev{line-height:1.5;border-right:1px solid #777777;}
+table.xt th.th-cur{line-height:1.5;}
+/* ── 월별 헤더 ── */
+table.xt th.th-mo{width:46px;cursor:pointer;user-select:none;transition:background .15s;}
+table.xt th.th-mo:hover{background:#4A6478;}
+table.xt th.th-mo-exp{cursor:pointer;user-select:none;}
+table.xt th.th-mo-exp:hover{background:#4A6478;}
+table.xt th.th-wk{width:46px;}
+table.xt th.th-wk-sum{width:46px;}
+/* ── 데이터 기본 ── */
+table.xt td{padding:3px 5px;border-bottom:1px solid #777777;border-right:1px solid #777777;white-space:nowrap;text-align:right;overflow:hidden;text-overflow:ellipsis;}
+/* ── Zone A: 구분열 ── */
+table.xt td.cell-lg{position:sticky;left:0;z-index:1;width:68px;text-align:center;font-weight:700;font-size:16px;background:#D8E4EE;color:#3A4F62;cursor:pointer;user-select:none;vertical-align:middle;border-right:1px solid #777777;line-height:1.5;}
+table.xt td.cell-lg:hover{background:#C2D3E0;}
+table.xt td.cell-lg-col{background:#D8E4EE;cursor:pointer;}
+table.xt td.cell-mid{position:sticky;left:68px;z-index:1;width:57px;text-align:center;font-size:16px;background:#EBF2F7;color:#4A6478;cursor:pointer;user-select:none;vertical-align:middle;border-right:1px solid #777777;line-height:1.5;}
+table.xt td.cell-mid:hover{background:#D8E4EE;}
+table.xt td.cell-mid-col{position:sticky;left:68px;z-index:1;text-align:left;padding-left:6px;background:#EBF2F7;cursor:pointer;user-select:none;border-right:1px solid #777777;}
+table.xt td.cell-mid-col:hover{background:#D8E4EE;}
+table.xt td.cell-sm{position:sticky;left:125px;z-index:1;width:83px;text-align:left;background:#fff;border-right:1.5px solid #777777;}
+/* ── Zone B: 합계/평균열 ── */
+table.xt td.cell-prev{background:#EEEEEE;color:#1a1a1a;font-weight:700;border-right:1px solid #777777;}
+table.xt td.cell-prev-avg{background:#EEEEEE;color:#1a1a1a;font-weight:700;border-right:1.5px solid #777777;}
+table.xt td.cell-cur-sum{background:#EEEEEE;color:#1a1a1a;font-weight:700;border-left:1.5px solid #777777;cursor:pointer;}
+table.xt td.cell-cur-sum:hover{background:#E0E0E0;}
+table.xt td.cell-cur-avg{background:#EEEEEE;color:#1a1a1a;font-weight:700;}
+/* ── Zone C: 월별 데이터 ── */
+table.xt td.cell-sum{text-align:right;font-weight:600;border-right:1.5px solid #777777;width:46px;background:#C2D3E0;color:#3A4F62;cursor:pointer;}
+table.xt td.cell-sum:hover{background:#B5C9D8;}
+table.xt td.cell-mo{text-align:right;width:46px;cursor:pointer;}
+table.xt td.cell-mo:hover{filter:brightness(0.90);}
+table.xt td.cell-wk{text-align:right;width:46px;background:#EBF2F7;cursor:pointer;}
+table.xt td.cell-wk:hover{filter:brightness(0.90);}
+/* ── 소계 / 합계 행 ── */
+table.xt tr.row-sub td{background:#D8E4EE;font-weight:600;border-top:2px solid #777777;border-bottom:1px solid #777777;}
+table.xt tr.row-sub td.cell-sub-txt{text-align:right;color:#3A4F62;font-size:14px;letter-spacing:.04em;padding-right:8px;}
+table.xt tr.row-sub td.cell-lg-col{background:#C2D3E0;}
+table.xt tr.row-total td{background:#A8C0D0;font-weight:700;border-top:2px solid #777777;}
+table.xt tr.row-total td.cell-total-txt{text-align:right;color:#3A4F62;font-size:14px;letter-spacing:.04em;padding-right:8px;}
+table.xt tr.row-md-col td.cell-mid-col{background:#EBF2F7;}
+table.xt td.sub-sum{color:#4A6478;}
+table.xt td.total-sum{color:#3A4F62;}
+
+/* ── Modal ── */
+#modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:none;align-items:center;justify-content:center;}
+.modal-box{background:#fff;border-radius:12px;max-width:94vw;width:980px;max-height:84vh;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.28);}
+#chart-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:201;display:none;align-items:center;justify-content:center;}
+.chart-modal-box{background:#fff;border-radius:12px;max-width:94vw;width:820px;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.28);}
+.chart-modal-body{padding:20px 24px 24px;overflow:auto;flex:1;}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:13px 20px;border-bottom:1px solid #e5e7eb;flex-shrink:0;}
+.modal-head-left{display:flex;align-items:baseline;gap:10px;}
+.modal-ttl{font-size:18px;font-weight:700;color:#1a1a1a;}
+.modal-cnt{font-size:16px;color:#888;}
+.modal-close{font-size:26px;color:#aaa;background:none;border:none;cursor:pointer;line-height:1;padding:2px 6px;border-radius:4px;}
+.modal-close:hover{background:#f0f0f0;color:#555;}
+.modal-body{overflow:auto;flex:1;}
+#modal-table{border-collapse:collapse;font-size:16px;width:100%;}
+#modal-table th{position:sticky;top:0;z-index:1;background:#f3f4f6;padding:7px 10px;font-weight:600;color:#555;border-bottom:2px solid #dde1e8;white-space:nowrap;text-align:left;}
+#modal-table td{padding:5px 10px;border-bottom:1px solid #f0f2f5;white-space:nowrap;color:#333;max-width:260px;overflow:hidden;text-overflow:ellipsis;}
+#modal-table tr:hover td{background:#f6f8fc;}
+/* ── Loading ── */
+#loading{display:none;position:fixed;inset:0;background:rgba(255,255,255,.85);align-items:center;justify-content:center;z-index:999;flex-direction:column;gap:12px;}
+.spinner{width:36px;height:36px;border:3px solid #e5e7eb;border-top-color:#4A6FA0;border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="spinner"></div><span style="color:#4A6FA0;font-size:18px;">데이터 처리 중...</span></div>
+
+<!-- ── Drop Zone ── -->
+<div id="screen-drop">
+  <div class="drop-box" id="dz">
+    <div class="drop-icon">📊</div>
+    <p class="drop-title">고객클레임 누적관리 대시보드</p>
+    <p class="drop-sub">엑셀 파일을 여기에 드래그 앤 드롭하거나<br>아래 버튼을 클릭하여 파일을 선택하세요<br><small style="color:#aaa;">고객클레임 누적.xlsx</small></p>
+    <div class="drop-btn">파일 선택</div>
+    <input type="file" id="fi" accept=".xlsx,.xls" style="position:absolute;opacity:0;width:0;height:0;">
+  </div>
+</div>
+
+<!-- ── Dashboard ── -->
+<div id="screen-dash" style="display:none;">
+
+  <header>
+    <div class="h-left">
+      <h1>고객클레임 누적관리</h1>
+      <span class="h-badge" id="fbadge"></span>
+    </div>
+    <div class="h-right">
+      <button class="btn-sm" onclick="goReset()">↺ 파일 변경</button>
+    </div>
+  </header>
+
+  <!-- ── Global Filter Bar ── -->
+  <div id="filter-bar">
+    <div class="fb-l">
+      <span class="fb-lbl">브랜드</span>
+      <select id="gb" onchange="upd()"><option value="">전체</option></select>
+    </div>
+    <div class="fb-l">
+      <span class="fb-kpi-tag">KPI 기준점</span>
+      <div class="ref-wrap">
+        <select id="ref-mo" onchange="upd()">
+          <option value="">자동</option>
+          <option>1월</option><option>2월</option><option>3월</option><option>4월</option>
+          <option>5월</option><option>6월</option><option>7월</option><option>8월</option>
+          <option>9월</option><option>10월</option><option>11월</option><option>12월</option>
+        </select>
+        <select id="ref-wk" onchange="upd()">
+          <option value="">자동</option>
+          <option value="1">1주차</option><option value="2">2주차</option>
+          <option value="3">3주차</option><option value="4">4주차</option>
+          <option value="5">5주차</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <main>
+
+    <!-- KPI -->
+    <div class="kpi-row">
+      <div class="kpi kpi-time">
+        <div class="kpi-period" id="k0p">올해 누적</div>
+        <div class="kpi-lbl" id="k0lbl">전년 동기 대비</div>
+        <div class="kpi-val" id="k0">–</div>
+        <div class="kpi-dlt eq" id="k0d">–</div>
+      </div>
+      <div class="kpi kpi-time">
+        <div class="kpi-period" id="k1p">이번달 주평균</div>
+        <div class="kpi-lbl" id="k1lbl">전월 주평균 대비</div>
+        <div class="kpi-val" id="k1">–</div>
+        <div class="kpi-dlt eq" id="k1d">–</div>
+      </div>
+      <div class="kpi kpi-time">
+        <div class="kpi-period" id="k2p">이번 주</div>
+        <div class="kpi-lbl" id="k2lbl">전주 대비</div>
+        <div class="kpi-val" id="k2">–</div>
+        <div class="kpi-dlt eq" id="k2d">–</div>
+      </div>
+      <div class="kpi kpi-type">
+        <div class="kpi-period" id="k3p">시공미결 주평균</div>
+        <div class="kpi-lbl" id="k3lbl">전월 주평균 대비</div>
+        <div class="kpi-val" id="k3">–</div>
+        <div class="kpi-dlt eq" id="k3d">–</div>
+      </div>
+      <div class="kpi kpi-type">
+        <div class="kpi-period" id="k4p">고객불만 주평균</div>
+        <div class="kpi-lbl" id="k4lbl">전월 주평균 대비</div>
+        <div class="kpi-val" id="k4">–</div>
+        <div class="kpi-dlt eq" id="k4d">–</div>
+      </div>
+      <div class="kpi kpi-brand">
+        <div class="kpi-period">이번달 Top 브랜드</div>
+        <div class="kpi-lbl">이번달 클레임 1위</div>
+        <div class="kpi-val kpi-val-sm" id="k5">–</div>
+        <div class="kpi-dlt eq" id="k5d">–</div>
+      </div>
+    </div>
+
+    <!-- Row 1: Line chart (full width) -->
+    <div class="chart-box" style="margin-bottom:12px;">
+      <div class="ct">월별 클레임 추이</div>
+      <div class="legend" id="ll"></div>
+      <div style="position:relative;height:220px;"><canvas id="cl" role="img" aria-label="연도별 월별 클레임 추이"></canvas></div>
+    </div>
+
+    <!-- Row 2: Brand donuts (full width) -->
+    <div class="chart-box donut-box" style="margin-bottom:12px;">
+      <div class="ct">브랜드별 분포</div>
+      <div class="donut-row" id="brand-donut-row"></div>
+    </div>
+
+    <!-- Row 3: 구분(대) donuts (full width) -->
+    <div class="chart-box donut-box" style="margin-bottom:0;">
+      <div class="ct">구분(대) 비율</div>
+      <div class="donut-row" id="large-donut-row"></div>
+    </div>
+
+    <!-- Analysis Section Header -->
+    <div class="analysis-bar">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-size:16px;font-weight:600;color:#333;">세부 분석</span>
+        <span style="font-size:13px;color:#aaa;">크로스탭 · 품목별에 적용</span>
+      </div>
+      <div class="fb-l">
+        <span class="fb-lbl">기준 연도</span>
+        <select id="ay" onchange="updAnalysis()"><option value="">전체</option></select>
+      </div>
+    </div>
+
+    <!-- Crosstab -->
+    <div class="xt-wrap" style="margin-top:8px;">
+      <div class="xt-top">
+        <div class="xt-title">세부유형별 크로스탭</div>
+        <div class="xt-ctrls">
+          <button class="btn-sm" onclick="xtToggleAll()" id="xtbtn">모두 접기</button>
+        </div>
+      </div>
+      <div class="xt-scroll">
+        <table class="xt">
+          <colgroup id="xt-cg"></colgroup>
+          <thead id="xt-thead"></thead>
+          <tbody id="xtb"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Item Analysis -->
+    <div class="xt-wrap" style="margin-top:12px;">
+      <div class="xt-top">
+        <div class="xt-title">품목별 분석</div>
+        <div class="xt-ctrls">
+          <label>상위</label>
+          <select id="itop" onchange="renderItemAnalysis()">
+            <option value="10">10개</option>
+            <option value="15" selected>15개</option>
+            <option value="20">20개</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:3fr 2fr;gap:16px;padding:16px;">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="ct">부품명 상위 <span id="item-n-lbl">15</span>개</span>
+            <button class="btn-sm" onclick="showAllParts()">전체 보기</button>
+          </div>
+          <div id="item-bar-wrap" style="position:relative;height:420px;">
+            <canvas id="item-bar"></canvas>
+          </div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="ct">시리즈별 집계</span>
+            <button class="btn-sm" onclick="showAllSeries()">전체 보기</button>
+          </div>
+          <div style="overflow-y:auto;max-height:420px;border:1px solid #e5e7eb;border-radius:6px;">
+            <table id="series-table" style="width:100%;border-collapse:collapse;font-size:15px;"></table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pkg Analysis -->
+    <div class="xt-wrap" style="margin-top:12px;">
+      <div class="xt-top">
+        <div class="xt-title">포장처 분석</div>
+        <div class="xt-ctrls"></div>
+      </div>
+      <div style="padding:14px 16px 4px;display:flex;gap:10px;" id="pkg-kpi-row"></div>
+      <div style="display:grid;grid-template-columns:3fr 2fr;gap:16px;padding:12px 16px 16px;">
+        <div>
+          <div style="font-size:14px;font-weight:600;color:#555;margin-bottom:8px;">월별 추이 <span style="font-weight:400;color:#aaa;font-size:13px;">(1공장·2공장·외작)</span></div>
+          <div style="position:relative;height:260px;"><canvas id="pkg-trend"></canvas></div>
+        </div>
+        <div>
+          <div style="font-size:14px;font-weight:600;color:#555;margin-bottom:8px;">포장처별 건수</div>
+          <div id="pkg-bar-wrap" style="position:relative;height:260px;"><canvas id="pkg-bar"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ── Raw Data Modal ── -->
+<div id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-head-left">
+        <span class="modal-ttl" id="modal-title"></span>
+        <span class="modal-cnt" id="modal-count"></span>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="modal-summary"></div>
+      <table id="modal-table"></table>
+    </div>
+  </div>
+</div>
+
+<!-- ── Pkg Chart Modal ── -->
+<div id="chart-modal-overlay" onclick="if(event.target===this)closeChartModal()">
+  <div class="chart-modal-box">
+    <div class="modal-head">
+      <div class="modal-head-left">
+        <span class="modal-ttl" id="chart-modal-title"></span>
+        <span class="modal-cnt" id="chart-modal-sub"></span>
+      </div>
+      <button class="modal-close" onclick="closeChartModal()">✕</button>
+    </div>
+    <div class="chart-modal-body">
+      <div style="position:relative;height:380px;"><canvas id="chart-modal-canvas"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script>
+// ── 상수 ─────────────────────────────────────────────────────────────────────
+const MONTHS = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+
+const centerLabelPlugin = {
+  id: 'centerLabel',
+  beforeDraw(chart) {
+    const lbl = chart.canvas.dataset.centerlabel;
+    if(!lbl) return;
+    const tot = chart.canvas.dataset.centertotal;
+    const {ctx, chartArea:{top,bottom,left,right}} = chart;
+    const cx=(left+right)/2, cy=(top+bottom)/2;
+    ctx.save();
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    if(tot) {
+      ctx.font='bold 17px sans-serif';
+      ctx.fillStyle='#444';
+      ctx.fillText(lbl, cx, cy-13);
+      ctx.font='bold 16px sans-serif';
+      ctx.fillStyle='#222';
+      ctx.fillText(Number(tot).toLocaleString()+'건', cx, cy+12);
+    } else {
+      ctx.font='bold 17px sans-serif';
+      ctx.fillStyle='#444';
+      ctx.fillText(lbl, cx, cy);
+    }
+    ctx.restore();
+  }
+};
+const BC = ['#4A6FA0','#3A9475','#7268B8','#B06848','#9A8030','#B84848'];
+const LC = {시공미결:'#4A6FA0',고객불만:'#B84848',기타:'#7A7A80'};
+const BRAND_ORDER = ['퍼시스','데스커','일룸','슬로우베드','알로소'];
+const PKG_MAP = {
+  '4라인':{'cat1':'내작','cat2':'1공장'},'1라인':{'cat1':'내작','cat2':'1공장'},
+  '제품기술팀':{'cat1':'내작','cat2':'1공장'},'7라인':{'cat1':'내작','cat2':'2공장'},
+  '외주(유진)':{'cat1':'외작','cat2':'외작'},'외주(제일)':{'cat1':'외작','cat2':'외작'},
+  '외주(진산)':{'cat1':'외작','cat2':'외작'},'외주(송아)':{'cat1':'외작','cat2':'외작'},
+  '외주(세진)':{'cat1':'외작','cat2':'외작'},'외주(금용)':{'cat1':'외작','cat2':'외작'},
+  '외주(올품)':{'cat1':'외작','cat2':'외작'},'외주(시템)':{'cat1':'외작','cat2':'외작'},
+  '외주(에픽)':{'cat1':'외작','cat2':'외작'},'외주(가온)':{'cat1':'외작','cat2':'외작'},
+  '외주(정운)':{'cat1':'외작','cat2':'외작'},'외주(태산)':{'cat1':'외작','cat2':'외작'},
+  '외주(엘에스에프)':{'cat1':'외작','cat2':'외작'},'외주(신일)':{'cat1':'외작','cat2':'외작'},
+  '외주(LSF)':{'cat1':'외작','cat2':'외작'},
+};
+const PKG_CAT2_C = {'1공장':'#3A4F62','2공장':'#5A8090','외작':'#9A8030'};
+const BRAND_C = {퍼시스:'#4A6FA0',데스커:'#3A9475',일룸:'#7268B8',슬로우베드:'#B06848',알로소:'#9A8030'};
+const LG_ORDER_ARR = ['시공미결','고객불만','기타'];
+const MC = ['#4A6FA0','#3A9475','#7268B8','#B06848','#9A8030','#B84848','#5DBAAC'];
+
+// ── 상태 ─────────────────────────────────────────────────────────────────────
+let raw = [], charts = {}, xtColLg = new Set(), xtColMd = new Set(), xtMonthExp = new Set(), xtAllOpen = true;
+
+// ── 파일 처리 ──────────────────────────────────────────────────────────────────
+const dz = document.getElementById('dz');
+const fi = document.getElementById('fi');
+dz.addEventListener('click', () => fi.click());
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); if(e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+fi.addEventListener('change', e => { if(e.target.files[0]) loadFile(e.target.files[0]); });
+
+function loadFile(file) {
+  show('loading', 'flex');
+  const rd = new FileReader();
+  rd.onload = e => {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array', cellDates:false});
+      const ws = wb.Sheets['24-25'];
+      if (!ws) { alert("'24-25' 시트를 찾을 수 없습니다."); show('loading','none'); return; }
+      raw = XLSX.utils.sheet_to_json(ws, {defval:''}).filter(r => r['구분(대)'] && r['년'])
+        .map(r => {
+          const v = r['최종조치일'];
+          if(typeof v === 'number') {
+            const d = new Date(Math.round((v - 25569) * 86400000));
+            r['최종조치일'] = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+          }
+          return r;
+        });
+      document.getElementById('fbadge').textContent = file.name;
+      initFilters();
+      show('screen-drop','none');
+      show('screen-dash','block');
+      document.getElementById('filter-bar').style.display='flex';
+      upd();
+    } catch(err) { alert('파일 오류: ' + err.message); }
+    show('loading','none');
+  };
+  rd.readAsArrayBuffer(file);
+}
+
+function goReset() {
+  raw = [];
+  Object.values(charts).forEach(c => c.destroy());
+  charts = {};
+  show('screen-dash','none');
+  show('screen-drop','flex');
+  document.getElementById('filter-bar').style.display='none';
+  document.getElementById('fi').value = '';
+}
+
+function show(id, val) { document.getElementById(id).style.display = val; }
+
+// ── 필터 초기화 ────────────────────────────────────────────────────────────────
+function initFilters() {
+  const years  = uniq(raw, '년').sort();
+  const brands = uniq(raw, '브랜드').sort();
+
+  setOpts('gb',  [['','전체']].concat(brands.map(b=>[b,b])));
+  setOpts('ay',  [['','전체']].concat(years.map(y=>[y,y])), years[years.length-1]||'');
+}
+
+function setOpts(id, opts, sel='') {
+  document.getElementById(id).innerHTML = opts.map(([v,l])=>`<option value="${v}"${v===sel?' selected':''}>${l}</option>`).join('');
+}
+
+function uniq(data, key) {
+  return [...new Set(data.map(r => r[key]).filter(Boolean))];
+}
+
+// ── 메인 업데이트 ─────────────────────────────────────────────────────────────
+function upd() {
+  const br = document.getElementById('gb').value;
+  renderKPIs(br);
+  renderLine(br);
+  renderBrandDonuts();
+  renderLargeDonuts();
+  renderXT();
+  renderItemAnalysis();
+  renderPkgAnalysis();
+}
+
+function updAnalysis() {
+  renderXT();
+  renderItemAnalysis();
+  renderPkgAnalysis();
+}
+
+function filtered(yr, br) {
+  return raw.filter(r => (!yr || r['년']===yr) && (!br || r['브랜드']===br));
+}
+
+function groupBy(data, key) {
+  const g = {};
+  data.forEach(r => { const k = r[key]||'기타'; g[k]=(g[k]||0)+1; });
+  return g;
+}
+
+// ── 기준점 결정 (자동 감지 + 사용자 오버라이드) ───────────────────────────────
+function computeRef(all) {
+  if(!all.length) return null;
+  const getWi = r => parseInt(String(r['주차']||'').replace(/[^0-9]/g,''))||0;
+
+  const selYr = '';
+  const selMo = document.getElementById('ref-mo')?.value || '';
+  const selWi = parseInt(document.getElementById('ref-wk')?.value) || 0;
+
+  // 년도: 선택값 없으면 데이터 최신
+  const yrs = [...new Set(all.map(r=>r['년']).filter(Boolean))].sort();
+  const yylbl = selYr || yrs[yrs.length-1];
+  if(!yylbl) return null;
+
+  // 월: 선택값 없으면 해당 년도 내 최신 월
+  const inYr = all.filter(r=>r['년']===yylbl);
+  let molbl = selMo;
+  if(!molbl) {
+    const mos = [...new Set(inYr.map(r=>r['월']).filter(Boolean))].sort((a,b)=>MONTHS.indexOf(a)-MONTHS.indexOf(b));
+    molbl = mos[mos.length-1];
+  }
+  if(!molbl) return null;
+  const moIdx = MONTHS.indexOf(molbl);
+
+  // 주차: 선택값 없으면 해당 년도/월 내 최신
+  let wi = selWi;
+  if(!wi) {
+    const inMo = inYr.filter(r=>r['월']===molbl);
+    wi = inMo.reduce((m,r)=>Math.max(m,getWi(r)),0) || 1;
+  }
+
+  return { yylbl, molbl, moIdx, wi };
+}
+
+// ── KPIs ──────────────────────────────────────────────────────────────────────
+function renderKPIs(br) {
+  const all = raw.filter(r => !br || r['브랜드'] === br);
+  const ref = computeRef(all);
+  if(!ref) return;
+
+  const curWi    = ref.wi;
+  const curYYLbl = ref.yylbl;
+  const curMoLbl = ref.molbl;
+  const curMoIdx = ref.moIdx;
+  const curMoN   = curMoIdx + 1;
+
+  // 자동 옵션 라벨 업데이트 — 각 셀렉트에 실제 감지값 표시
+  const autoRefAll = (() => {
+    const getWi = r => parseInt(String(r['주차']||'').replace(/[^0-9]/g,''))||0;
+    const yrs = [...new Set(all.map(r=>r['년']).filter(Boolean))].sort();
+    const yy = yrs[yrs.length-1] || '';
+    const inYr = all.filter(r=>r['년']===yy);
+    const mos = [...new Set(inYr.map(r=>r['월']).filter(Boolean))].sort((a,b)=>MONTHS.indexOf(a)-MONTHS.indexOf(b));
+    const mo = mos[mos.length-1] || '';
+    const wi = inYr.filter(r=>r['월']===mo).reduce((m,r)=>Math.max(m,getWi(r)),0)||1;
+    return { yy, mo, wi };
+  })();
+  const q = (sel, val) => { const o=document.querySelector(`#${sel} option[value=""]`); if(o) o.textContent=`자동 (${val})`; };
+  q('ref-yr', autoRefAll.yy);
+  q('ref-mo', autoRefAll.mo);
+  q('ref-wk', autoRefAll.wi+'주차');
+
+  // 전년/전월 기준
+  const curYrNum  = parseInt(curYYLbl) + 2000;
+  const prevYYLbl = String(curYrNum - 1).slice(2) + '년';
+  const prevMoNum = curMoN === 1 ? 12 : curMoN - 1;
+  const prevMoLbl = prevMoNum + '월';
+  const prevMoYYLbl = curMoN === 1 ? prevYYLbl : curYYLbl;
+  const prevWi      = curWi > 1 ? curWi - 1 : null;
+
+  const getWi = r => parseInt(String(r['주차']||'').replace(/[^0-9]/g,''))||0;
+
+  // ── 올해 누적 vs 전년 동기 (주차까지 일치) ──────────────────────────────────
+  // "동기" = 이번달 현재 주차까지만 포함 (미완료 기간 제외)
+  const inPeriod = (r, yylbl) => {
+    if(r['년'] !== yylbl) return false;
+    const mi = MONTHS.indexOf(r['월']);
+    if(mi < 0) return false;
+    if(mi < curMoIdx) return true;
+    if(mi === curMoIdx) return getWi(r) <= curWi;
+    return false;
+  };
+  const thisYrN = all.filter(r => inPeriod(r, curYYLbl)).length;
+  const prevYrN = all.filter(r => inPeriod(r, prevYYLbl)).length;
+
+  // ── 이번달/전월 주평균 ────────────────────────────────────────────────────────
+  const thisMoArr = all.filter(r => r['년']===curYYLbl  && r['월']===curMoLbl);
+  const prevMoArr = all.filter(r => r['년']===prevMoYYLbl && r['월']===prevMoLbl);
+
+  // 전월 실제 주차 수 (데이터 최대 주차 기준, 없으면 4)
+  const prevMoWks = prevMoArr.reduce((m, r) => Math.max(m, getWi(r)), 0) || 4;
+  const thisMoAvg = curWi   > 0 ? thisMoArr.length / curWi    : 0;
+  const prevMoAvg = prevMoWks > 0 ? prevMoArr.length / prevMoWks : 0;
+
+  // ── 이번주 vs 전주 ────────────────────────────────────────────────────────────
+  const thisWkN = all.filter(r => r['년']===curYYLbl && r['월']===curMoLbl && getWi(r)===curWi).length;
+  let prevWkN = 0;
+  if(prevWi !== null) {
+    prevWkN = all.filter(r => r['년']===curYYLbl && r['월']===curMoLbl && getWi(r)===prevWi).length;
+  } else {
+    // 1주차면 전월 마지막 주(4~5주) 합산
+    prevWkN = all.filter(r => r['년']===prevMoYYLbl && r['월']===prevMoLbl && getWi(r)>=4).length;
+  }
+
+  // ── 시공미결 주평균 ───────────────────────────────────────────────────────────
+  const siMiThisArr = thisMoArr.filter(r=>r['구분(대)']=='시공미결');
+  const siMiPrevArr = prevMoArr.filter(r=>r['구분(대)']=='시공미결');
+  const siMiPrevWks = siMiPrevArr.reduce((m,r)=>Math.max(m,getWi(r)),0) || prevMoWks;
+  const siMiThisAvg = curWi       > 0 ? siMiThisArr.length / curWi       : 0;
+  const siMiPrevAvg = siMiPrevWks > 0 ? siMiPrevArr.length / siMiPrevWks : 0;
+
+  // ── 고객불만 주평균 ───────────────────────────────────────────────────────────
+  const gokmThisArr = thisMoArr.filter(r=>r['구분(대)']=='고객불만');
+  const gokmPrevArr = prevMoArr.filter(r=>r['구분(대)']=='고객불만');
+  const gokmPrevWks = gokmPrevArr.reduce((m,r)=>Math.max(m,getWi(r)),0) || prevMoWks;
+  const gokmThisAvg = curWi       > 0 ? gokmThisArr.length / curWi       : 0;
+  const gokmPrevAvg = gokmPrevWks > 0 ? gokmPrevArr.length / gokmPrevWks : 0;
+
+  // ── Top 브랜드 (이번달) ───────────────────────────────────────────────────────
+  const bMap = {};
+  thisMoArr.forEach(r=>{ const b=r['브랜드']||'기타'; bMap[b]=(bMap[b]||0)+1; });
+  const topBrand = Object.entries(bMap).sort((a,b)=>b[1]-a[1])[0];
+
+  // ── Render ────────────────────────────────────────────────────────────────────
+  set('k0p',   curYYLbl + ' 누적');
+  set('k0lbl', '~' + curMoLbl + ' ' + curWi + '주차 기준 · 전년 동기');
+  set('k0',    thisYrN.toLocaleString() + '건');
+  setDlt('k0d', thisYrN, prevYrN);
+
+  set('k1p',   curMoLbl + ' 주평균');
+  set('k1lbl', '전월(' + prevMoLbl + ') ' + prevMoAvg.toFixed(1) + '건/주');
+  set('k1',    thisMoAvg.toFixed(1) + '건/주');
+  setDltAvg('k1d', thisMoAvg, prevMoAvg);
+
+  set('k2p',   curWi + '주차 · ' + curMoLbl);
+  set('k2lbl', prevWi ? '전주(' + prevWi + '주차) ' + prevWkN + '건' : '전월 마지막 주 ' + prevWkN + '건');
+  set('k2',    thisWkN.toLocaleString() + '건');
+  setDlt('k2d', thisWkN, prevWkN);
+
+  set('k3p',   '시공미결 · ' + curMoLbl);
+  set('k3lbl', '전월 ' + siMiPrevAvg.toFixed(1) + '건/주');
+  set('k3',    siMiThisAvg.toFixed(1) + '건/주');
+  setDltAvg('k3d', siMiThisAvg, siMiPrevAvg);
+
+  set('k4p',   '고객불만 · ' + curMoLbl);
+  set('k4lbl', '전월 ' + gokmPrevAvg.toFixed(1) + '건/주');
+  set('k4',    gokmThisAvg.toFixed(1) + '건/주');
+  setDltAvg('k4d', gokmThisAvg, gokmPrevAvg);
+
+  if(topBrand) {
+    const pct = thisMoArr.length ? Math.round(topBrand[1]/thisMoArr.length*100) : 0;
+    set('k5', topBrand[0]);
+    const el5 = document.getElementById('k5d');
+    if(el5){ el5.textContent = topBrand[1].toLocaleString()+'건 · '+pct+'%'; el5.className='kpi-dlt eq'; }
+  } else {
+    set('k5','–'); set('k5d','–');
+  }
+}
+
+function setDlt(id, cur, prev) {
+  const el = document.getElementById(id);
+  if(!el) return;
+  const d = cur - prev;
+  if(d === 0) { el.textContent = '전기 동일'; el.className='kpi-dlt eq'; return; }
+  const pct  = prev > 0 ? Math.round(Math.abs(d)/prev*100) : null;
+  const pctStr = pct !== null ? ` (${pct < 1 ? '<1' : pct}%)` : '';
+  el.textContent = `${d>0?'▲':'▼'} ${Math.abs(d).toLocaleString()}건${pctStr}`;
+  el.className = 'kpi-dlt ' + (d > 0 ? 'up' : 'dn');
+}
+
+function setDltAvg(id, cur, prev) {
+  const el = document.getElementById(id);
+  if(!el) return;
+  const d = cur - prev;
+  if(Math.abs(d) < 0.05) { el.textContent = '전월 동일'; el.className='kpi-dlt eq'; return; }
+  const pct  = prev > 0.001 ? Math.round(Math.abs(d)/prev*100) : null;
+  const pctStr = pct !== null ? ` (${pct < 1 ? '<1' : pct}%)` : '';
+  el.textContent = `${d>0?'▲':'▼'} ${Math.abs(d).toFixed(1)}건/주${pctStr}`;
+  el.className = 'kpi-dlt ' + (d > 0 ? 'up' : 'dn');
+}
+
+function set(id, v) { const el = document.getElementById(id); if(el) el.textContent=v; }
+
+// ── 월별 추이 라인 ─────────────────────────────────────────────────────────────
+function renderLine(br) {
+  dc('cl');
+  const bdata = raw.filter(r => !br || r['브랜드']===br);
+  const years = uniq(bdata,'년').sort();
+
+  const COLORS = ['#C0CBD8','#8AACBF','#3A4F62']; // 과거→현재 순으로 흐리게→선명
+  const n = years.length;
+  const DS = years.map((y,i) => {
+    const isCur = i === n - 1;  // 마지막(최신) 연도 = 올해
+    const yd = MONTHS.map(m => bdata.filter(r=>r['년']===y&&r['월']===m).length);
+    const last = yd.reduce((a,v,idx)=> v>0?idx:a, -1);
+    const color = COLORS[COLORS.length - n + i] || '#aaa';
+    return {
+      label: y,
+      data: yd.map((v,mi) => mi > last ? null : v),
+      borderColor: color,
+      backgroundColor: 'transparent',
+      tension: 0.35,
+      borderWidth: isCur ? 2.5 : 1.5,
+      pointRadius: isCur ? 3.5 : 2,
+      pointBackgroundColor: color,
+      borderDash: isCur ? [] : [5,3],  // 올해=실선, 과거=점선
+      spanGaps: false,
+    };
+  });
+
+  document.getElementById('ll').innerHTML = years.map((y,i) => {
+    const color = COLORS[COLORS.length - n + i] || '#aaa';
+    const isCur = i === n - 1;
+    return `<span class="li"><span class="ld" style="background:${color};${!isCur?'opacity:0.55':''}"></span>${y}</span>`;
+  }).join('');
+
+  charts['cl'] = new Chart(document.getElementById('cl'), {
+    type: 'line', data: { labels: MONTHS, datasets: DS },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{mode:'index',intersect:false} },
+      scales:{
+        x:{ ticks:{color:'#888',font:{size:14},autoSkip:false,maxRotation:0}, grid:{color:'rgba(0,0,0,0.05)'} },
+        y:{ ticks:{color:'#888',font:{size:14}}, grid:{color:'rgba(0,0,0,0.05)'} }
+      }
+    }
+  });
+}
+
+// ── 연도별 도넛 (브랜드별 / 구분(대)) ────────────────────────────────────────
+function buildYearDonuts(rowId, groupKey, colorFn, prefix, fixedOrder) {
+  Object.keys(charts).filter(k=>k.startsWith(prefix+'_')).forEach(k=>{charts[k].destroy();delete charts[k];});
+  const br = document.getElementById('gb').value;
+  const allData = raw.filter(r=>!br||r['브랜드']===br);
+  const years = uniq(allData,'년').sort();
+  const row = document.getElementById(rowId);
+  if(!row) return;
+
+  row.innerHTML = years.map(yr=>`
+    <div class="donut-item">
+      <div class="donut-canvas-wrap">
+        <canvas id="${prefix}_${yr}" data-centerlabel="${yr}"></canvas>
+      </div>
+    </div>
+  `).join('');
+
+  years.forEach(yr=>{
+    const ydata = allData.filter(r=>r['년']===yr);
+    const g = groupBy(ydata, groupKey);
+    let ks = Object.keys(g).filter(k=>g[k]>0);
+    if(fixedOrder) ks = fixedOrder.filter(k=>ks.includes(k)).concat(ks.filter(k=>!fixedOrder.includes(k)));
+    if(!ks.length) return;
+    const vs = ks.map(k=>g[k]);
+    const tot = vs.reduce((a,b)=>a+b,0);
+    const colors = ks.map((k,i)=>colorFn(k,i));
+
+    const cid = prefix+'_'+yr;
+    document.getElementById(cid).dataset.centertotal = tot;
+    charts[cid] = new Chart(document.getElementById(cid), {
+      type:'doughnut',
+      data:{labels:ks,datasets:[{data:vs,backgroundColor:colors,borderWidth:2,borderColor:'#fff'}]},
+      options:{
+        responsive:true, maintainAspectRatio:false, cutout:'56%',
+        layout:{ padding: 6 },
+        plugins:{
+          legend:{display:false},
+          tooltip:{callbacks:{
+            title:()=> yr + ' 총 ' + tot.toLocaleString() + '건',
+            label:ctx=> ' ' + ctx.label + '  ' + ctx.parsed.toLocaleString() + '건',
+            afterLabel:ctx=> ' 비율  ' + Math.round(ctx.parsed/tot*100) + '%',
+          }},
+          datalabels:{
+            anchor:'center',
+            align:'center',
+            color:'#fff',
+            textShadowBlur:4,
+            textShadowColor:'rgba(0,0,0,0.7)',
+            textAlign:'center',
+            font:(ctx)=>{
+              const pct=Math.round(ctx.dataset.data[ctx.dataIndex]/tot*100);
+              return {size: pct>=20 ? 14 : 12, weight:'bold', lineHeight:1.3};
+            },
+            formatter:(value,ctx)=>{
+              const pct=Math.round(value/tot*100);
+              if(pct<8) return null;
+              return ctx.chart.data.labels[ctx.dataIndex]+'\n'+pct+'%';
+            },
+          }
+        }
+      },
+      plugins:[centerLabelPlugin, ChartDataLabels]
+    });
+  });
+}
+
+function renderBrandDonuts() {
+  buildYearDonuts('brand-donut-row','브랜드',(k)=>BRAND_C[k]||'#888','bd',BRAND_ORDER);
+}
+
+function renderLargeDonuts() {
+  buildYearDonuts('large-donut-row','구분(대)',(k)=>LC[k]||'#888','ld',LG_ORDER_ARR);
+}
+
+// ── 브랜드 도넛 (기존 유지 - safety) ─────────────────────────────────────────
+function renderDonut(id, data, legId) {
+  dc(id);
+  const g = groupBy(data,'브랜드');
+  const ks = Object.keys(g), vs = ks.map(k=>g[k]);
+  const tot = vs.reduce((a,b)=>a+b,0);
+  document.getElementById(legId).innerHTML = ks.map((k,i)=>
+    `<span class="li"><span class="ld" style="background:${BC[i%BC.length]}"></span>${k} ${tot?Math.round(g[k]/tot*100):0}%</span>`
+  ).join('');
+  charts[id] = new Chart(document.getElementById('c'+id.charAt(0)), {
+    type:'doughnut',
+    data:{labels:ks,datasets:[{data:vs,backgroundColor:ks.map((_,i)=>BC[i%BC.length]),borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{display:false}}}
+  });
+}
+
+// ── 구분(대) 도넛 ─────────────────────────────────────────────────────────────
+function renderLarge(data) {
+  dc('cg');
+  const g = groupBy(data,'구분(대)');
+  const ks = Object.keys(g), vs = ks.map(k=>g[k]);
+  const tot = vs.reduce((a,b)=>a+b,0);
+  document.getElementById('ll2').innerHTML = ks.map(k=>
+    `<span class="li"><span class="ld" style="background:${LC[k]||'#888'}"></span>${k} ${tot?Math.round(g[k]/tot*100):0}%</span>`
+  ).join('');
+  charts['cg'] = new Chart(document.getElementById('cg'), {
+    type:'doughnut',
+    data:{labels:ks,datasets:[{data:vs,backgroundColor:ks.map(k=>LC[k]||'#888'),borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'55%',plugins:{legend:{display:false}}}
+  });
+}
+
+// ── 구분(중) 가로 막대 ────────────────────────────────────────────────────────
+function renderMid(data) {
+  dc('cm');
+  const g = groupBy(data,'구분(중)');
+  const sorted = Object.entries(g).sort((a,b)=>b[1]-a[1]);
+  charts['cm'] = new Chart(document.getElementById('cm'), {
+    type:'bar',
+    data:{
+      labels:sorted.map(e=>e[0]),
+      datasets:[{data:sorted.map(e=>e[1]),backgroundColor:'#4A6FA0',borderWidth:0,borderRadius:3}]
+    },
+    options:{
+      indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.x.toLocaleString()}건`}}},
+      scales:{
+        x:{ticks:{color:'#888',font:{size:11}},grid:{color:'rgba(0,0,0,0.05)'}},
+        y:{ticks:{color:'#333',font:{size:12}},grid:{display:false}}
+      }
+    }
+  });
+}
+
+function dc(id) { if(charts[id]){charts[id].destroy();delete charts[id];} }
+
+// ── 크로스탭 ──────────────────────────────────────────────────────────────────
+function buildTab(data) {
+  const tab = {};
+  data.forEach(r => {
+    const l = r['구분(대)']||'기타';
+    const m = r['구분(중)']||'기타';
+    const s = r['구분(소)']||'기타';
+    const mi = MONTHS.indexOf(r['월']||'');
+    const wkRaw = String(r['주차']||'').replace(/[^0-9]/g,'');
+    const wi = wkRaw ? parseInt(wkRaw) : 0;
+    if(!tab[l]) tab[l]={};
+    if(!tab[l][m]) tab[l][m]={};
+    if(!tab[l][m][s]) tab[l][m][s]={t:0,mo:Array(12).fill(0),wk:{}};
+    const c = tab[l][m][s];
+    c.t++;
+    if(mi>=0){
+      c.mo[mi]++;
+      if(wi>=1&&wi<=5){ const k=`${mi}_${wi}`; c.wk[k]=(c.wk[k]||0)+1; }
+    }
+  });
+  return tab;
+}
+
+function sumMo(cells){ const mo=Array(12).fill(0); cells.forEach(c=>c.mo.forEach((v,i)=>mo[i]+=v)); return mo; }
+function sumWk(cells){ const wk={}; cells.forEach(c=>Object.entries(c.wk).forEach(([k,v])=>wk[k]=(wk[k]||0)+v)); return wk; }
+
+function lgSpan(lg, tab) {
+  let n = 0;
+  Object.keys(tab[lg]).forEach(md => {
+    n += xtColMd.has(`${lg}|${md}`) ? 1 : Object.keys(tab[lg][md]).length;
+  });
+  return Math.max(n, 1);
+}
+
+function renderXT() {
+  const yr = document.getElementById('ay').value;
+  const br = document.getElementById('gb').value;
+  const data = filtered(yr, br);
+  const rawTab = buildTab(data);
+
+  // 전체 raw에서 master schema 구성 (필터 무관하게 모든 행 고정)
+  const master = {};
+  raw.forEach(r => {
+    const lg = r['구분(대)']||'기타';
+    const md = r['구분(중)']||'기타';
+    const sm = r['구분(소)']||'기타';
+    if(!master[lg]) master[lg]={};
+    if(!master[lg][md]) master[lg][md]={};
+    master[lg][md][sm]=true;
+  });
+  // 고정 정렬 순서 (스크린샷 기준)
+  const FIXED_ORDER = {
+    '시공미결': {
+      '가공': ['보링','재단','엣지'],
+      '포장': ['오포장','누락','오조립'],
+      '자재': ['불량'],
+      '설계': ['설계']
+    },
+    '고객불만': {
+      '외관': ['이물질','폭떨어짐','오염','스크래치','트리밍','단차이','크랙','기타'],
+      '자재': ['기능','외관']
+    },
+    '기타': {
+      '취급': null,
+      '감성': null
+    }
+  };
+  // master 순서 기준으로 tab 재구성 (데이터 없는 셀은 0)
+  const MLGO=['시공미결','고객불만','기타'];
+  const tab={};
+  [...new Set([...MLGO.filter(k=>master[k]),...Object.keys(master)])].forEach(lg=>{
+    if(!master[lg]) return;
+    tab[lg]={};
+    const fixedMds = FIXED_ORDER[lg] ? Object.keys(FIXED_ORDER[lg]) : [];
+    const allMds = [...new Set([...fixedMds.filter(m=>master[lg][m]),...Object.keys(master[lg])])];
+    allMds.forEach(md=>{
+      if(!master[lg][md]) return;
+      tab[lg][md]={};
+      const fixedSms = FIXED_ORDER[lg]?.[md] || [];
+      const allSms = [...new Set([...fixedSms.filter(s=>master[lg][md][s]),...Object.keys(master[lg][md])])];
+      allSms.forEach(sm=>{
+        tab[lg][md][sm]=rawTab[lg]?.[md]?.[sm]||{t:0,mo:Array(12).fill(0),wk:{}};
+      });
+    });
+  });
+
+  // 전년도 데이터 (특정 연도 선택 시에만)
+  const prevYr = yr ? (parseInt(yr)-1)+'년' : '';
+  const prevTab = prevYr ? buildTab(raw.filter(r=>r['년']===prevYr&&(!br||r['브랜드']===br))) : null;
+  const showPrev = !!prevYr;
+
+  // max monthly value for heatmap
+  let maxMo=0;
+  Object.values(tab).forEach(mids=>Object.values(mids).forEach(smalls=>Object.values(smalls).forEach(c=>c.mo.forEach(v=>{if(v>maxMo)maxMo=v;}))));
+
+  // available weeks per expanded month
+  const availWks={};
+  MONTHS.forEach((_,mi)=>{
+    if(!xtMonthExp.has(mi)) return;
+    const s=new Set();
+    Object.values(tab).forEach(mids=>Object.values(mids).forEach(smalls=>Object.values(smalls).forEach(c=>{for(let w=1;w<=5;w++){if(c.wk[`${mi}_${w}`])s.add(w);}})));
+    availWks[mi]=s.size?[...s].sort((a,b)=>a-b):[1,2,3,4,5];
+  });
+
+  // 당월 제외 평균을 위한 최신 월 인덱스 사전 계산
+  let gMo0=Array(12).fill(0);
+  Object.values(tab).forEach(mids=>Object.values(mids).forEach(smalls=>Object.values(smalls).forEach(c=>c.mo.forEach((v,mi)=>{gMo0[mi]+=v;}))));
+  let latestMoIdx=-1;
+  for(let mi=11;mi>=0;mi--){if(gMo0[mi]>0){latestMoIdx=mi;break;}}
+
+  // ── thead ──
+  let h1='',h2='',hasH2=false;
+  h1+=`<th rowspan="2" class="th-fix th-lg">구분</th><th rowspan="2" class="th-fix th-mid">유형</th><th rowspan="2" class="th-fix th-sm">유형상세</th>`;
+  if(showPrev) h1+=`<th rowspan="2" class="th-sum-h th-prev">${prevYr}<br>합계</th><th rowspan="2" class="th-avg-h th-prev">${prevYr}<br>평균</th>`;
+  MONTHS.forEach((mo,mi)=>{
+    if(xtMonthExp.has(mi)){
+      hasH2=true;
+      h1+=`<th colspan="${1+availWks[mi].length}" class="th-mo th-mo-exp" onclick="xtTogMonth(${mi})">▾ ${mo}</th>`;
+      h2+=`<th class="th-wk th-wk-sum">합</th>`+availWks[mi].map(w=>`<th class="th-wk">${w}주</th>`).join('');
+    } else {
+      h1+=`<th rowspan="2" class="th-mo" onclick="xtTogMonth(${mi})">▶ ${mo}</th>`;
+    }
+  });
+  h1+=`<th rowspan="2" class="th-sum-h th-cur">합계</th><th rowspan="2" class="th-avg-h th-cur">평균*</th>`;
+  document.getElementById('xt-thead').innerHTML=hasH2?`<tr>${h1}</tr><tr>${h2}</tr>`:`<tr>${h1}</tr>`;
+
+  // Colgroup
+  const COL_W=46;
+  let cgHTML=`<col style="width:68px"><col style="width:57px"><col style="width:83px">`;
+  if(showPrev) cgHTML+=`<col style="width:46px"><col style="width:46px">`;
+  let tCols=0;
+  MONTHS.forEach((_,mi)=>{
+    const n=xtMonthExp.has(mi)?1+(availWks[mi]?.length||5):1;
+    cgHTML+=`<col style="width:${COL_W}px">`.repeat(n);
+    tCols+=n;
+  });
+  cgHTML+=`<col style="width:46px"><col style="width:46px">`;
+  document.getElementById('xt-cg').innerHTML=cgHTML;
+  const tW=160+(showPrev?92:0)+tCols*COL_W+92;
+  const scrollEl=document.querySelector('.xt-scroll');
+  const cW=scrollEl?scrollEl.clientWidth-2:900;
+  document.querySelector('table.xt').style.width=Math.max(tW,cW)+'px';
+
+  // ── helpers ──
+  function getPrevT(lg,md,sm){
+    if(!prevTab) return 0;
+    if(sm) return prevTab[lg]?.[md]?.[sm]?.t||0;
+    if(md){const s=prevTab[lg]?.[md];return s?Object.values(s).reduce((a,c)=>a+c.t,0):0;}
+    if(!prevTab[lg]) return 0;
+    return Object.values(prevTab[lg]).flatMap(Object.values).reduce((a,c)=>a+c.t,0);
+  }
+  function prevCells(t){
+    const tStr=t>0?t.toLocaleString():'–';
+    const avg=t>0?(t/12).toFixed(1):'–';
+    return `<td class="cell-prev">${tStr}</td><td class="cell-prev-avg">${avg}</td>`;
+  }
+  function curCells(moArr,total,lg='',md='',sm=''){
+    const ctx=`onclick="showDetail(this)" data-lg="${ea(lg)}" data-md="${ea(md)}" data-sm="${ea(sm)}"`;
+    let avgStr='–';
+    if(latestMoIdx>0){
+      const sumBefore=moArr.slice(0,latestMoIdx).reduce((a,b)=>a+b,0);
+      avgStr=(sumBefore/latestMoIdx).toFixed(1);
+    }
+    return `<td class="cell-cur-sum" ${ctx}>${total.toLocaleString()}</td><td class="cell-cur-avg">${avgStr}</td>`;
+  }
+
+  // ── tbody ──
+  const LG_ORDER=['시공미결','고객불만','기타'];
+  const lgs=[...new Set([...LG_ORDER.filter(k=>tab[k]),...Object.keys(tab)])];
+  let html='',gT=0,gMo=Array(12).fill(0),gWk={},gPrevT=0;
+
+  lgs.forEach(lg=>{
+    if(!tab[lg]) return;
+    const allC=Object.values(tab[lg]).flatMap(Object.values);
+    const lgT=allC.reduce((a,c)=>a+c.t,0);
+    const lgMo=sumMo(allC),lgWk=sumWk(allC);
+    gT+=lgT; lgMo.forEach((v,i)=>gMo[i]+=v); Object.entries(lgWk).forEach(([k,v])=>gWk[k]=(gWk[k]||0)+v);
+    const lc=LC[lg]||'#888';
+    const lgPrevT=getPrevT(lg,'','');
+    gPrevT+=lgPrevT;
+
+    if(xtColLg.has(lg)){
+      html+=`<tr class="row-sub">
+        <td class="cell-lg cell-lg-col" colspan="1" onclick="xtTogLg('${esc(lg)}')" style="color:${lc}">▶ ${lg}</td>
+        <td colspan="2" class="cell-sub-txt">소계</td>
+        ${showPrev?prevCells(lgPrevT):''}
+        ${lgMo.map((v,mi)=>moTds(v,mi,lgWk,availWks,0,lg,'','')).join('')}
+        ${curCells(lgMo,lgT,lg,'','')}
+      </tr>`;
+      return;
+    }
+
+    const span=lgSpan(lg,tab);
+    let firstLg=true;
+
+    Object.entries(tab[lg]).forEach(([md,smalls])=>{
+      const mdKey=`${lg}|${md}`;
+      const mdC=Object.values(smalls);
+      const mdT=mdC.reduce((a,c)=>a+c.t,0);
+      const mdMo=sumMo(mdC),mdWk=sumWk(mdC);
+      const lgTd=firstLg?`<td class="cell-lg" rowspan="${span}" onclick="xtTogLg('${esc(lg)}')" style="color:${lc};font-size:16px;">▾ ${lg}</td>`:'';
+      const mdPrevT=getPrevT(lg,md,'');
+
+      if(xtColMd.has(mdKey)){
+        html+=`<tr class="row-md-col">
+          ${lgTd}
+          <td colspan="2" class="cell-mid-col" onclick="xtTogMd('${esc(mdKey)}')">▶ ${md}</td>
+          ${showPrev?prevCells(mdPrevT):''}
+          ${mdMo.map((v,mi)=>moTds(v,mi,mdWk,availWks,0,lg,md,'')).join('')}
+          ${curCells(mdMo,mdT,lg,md,'')}
+        </tr>`;
+        firstLg=false; return;
+      }
+
+      const smKeys=Object.keys(smalls);
+      smKeys.forEach((sm,si)=>{
+        const c=smalls[sm];
+        const smPrevT=getPrevT(lg,md,sm);
+        const mdTd=si===0?`<td class="cell-mid" rowspan="${smKeys.length}" onclick="xtTogMd('${esc(mdKey)}')">▾ ${md}</td>`:'';
+        html+=`<tr class="row-sm">
+          ${si===0?lgTd:''}
+          ${mdTd}
+          <td class="cell-sm">${sm}</td>
+          ${showPrev?prevCells(smPrevT):''}
+          ${c.mo.map((v,mi)=>moTds(v,mi,c.wk,availWks,maxMo,lg,md,sm)).join('')}
+          ${curCells(c.mo,c.t,lg,md,sm)}
+        </tr>`;
+        firstLg=false;
+      });
+    });
+
+    html+=`<tr class="row-sub">
+      <td colspan="3" class="cell-sub-txt">소계</td>
+      ${showPrev?prevCells(lgPrevT):''}
+      ${lgMo.map((v,mi)=>moTds(v,mi,lgWk,availWks,0,lg,'','')).join('')}
+      ${curCells(lgMo,lgT,lg,'','')}
+    </tr>`;
+  });
+
+  html+=`<tr class="row-total">
+    <td colspan="3" class="cell-total-txt">합계</td>
+    ${showPrev?prevCells(gPrevT):''}
+    ${gMo.map((v,mi)=>moTds(v,mi,gWk,availWks,0,'','','')).join('')}
+    ${curCells(gMo,gT,'','','')}
+  </tr>`;
+
+  document.getElementById('xtb').innerHTML=html;
+}
+
+function moTds(v, mi, wk, availWks, maxV, lg='', md='', sm='') {
+  const ctx=`data-lg="${ea(lg)}" data-md="${ea(md)}" data-sm="${ea(sm)}" data-mi="${mi}"`;
+  let html = htd2(v, maxV, 'cell-mo', ctx);
+  if(xtMonthExp.has(mi)){
+    (availWks[mi]||[]).forEach(w=>{
+      const wctx=`data-lg="${ea(lg)}" data-md="${ea(md)}" data-sm="${ea(sm)}" data-mi="${mi}" data-wi="${w}"`;
+      html+=htd2(wk[`${mi}_${w}`]||0, maxV, 'cell-wk', wctx);
+    });
+  }
+  return html;
+}
+
+function htd2(v, maxV, cls='cell-mo', ctx='') {
+  const oc=ctx ? ` onclick="showDetail(this)" ${ctx}` : '';
+  if(!v) return `<td class="${cls}" style="color:#bbb"${oc}>0</td>`;
+  if(!maxV) return `<td class="${cls}"${oc}>${v}</td>`;
+  const t=Math.min(v/maxV,1), a=(0.08+t*0.65).toFixed(2), fg=t>.55?'#7a2010':'#333';
+  return `<td class="${cls}" style="background:rgba(216,90,48,${a});color:${fg};font-weight:${t>.55?600:400}"${oc}>${v}</td>`;
+}
+
+function esc(s){ return s.replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+function ea(s){ return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;'); }
+
+function showDetail(td){
+  const d=td.dataset;
+  const lg=d.lg||'', md=d.md||'', sm=d.sm||'';
+  const mi=d.mi!==undefined ? +d.mi : -1;
+  const wi=d.wi!==undefined ? +d.wi : -1;
+  const yr=document.getElementById('ay').value;
+  const br=document.getElementById('gb').value;
+  let filtered=raw;
+  if(yr) filtered=filtered.filter(r=>r['년']==yr);
+  if(br) filtered=filtered.filter(r=>r['브랜드']==br);
+  if(lg) filtered=filtered.filter(r=>r['구분(대)']==lg);
+  if(md) filtered=filtered.filter(r=>r['구분(중)']==md);
+  if(sm) filtered=filtered.filter(r=>r['구분(소)']==sm);
+  if(mi>=0){
+    const mLabel=MONTHS[mi];
+    filtered=filtered.filter(r=>r['월']==mLabel);
+    if(wi>=0) filtered=filtered.filter(r=>(parseInt(String(r['주차']||'').replace(/[^0-9]/g,''))||0)==wi);
+  }
+  const parts=[];
+  if(lg) parts.push(lg);
+  if(md) parts.push(md);
+  if(sm) parts.push(sm);
+  if(mi>=0) parts.push(MONTHS[mi]+(wi>=0?` ${wi}주`:''));
+  const title=parts.length ? parts.join(' > ') : '전체';
+  openModal(filtered, title);
+}
+
+const MODAL_COLS=['최종조치일','브랜드','접수번호','제품코드','색상','구분(대)','구분(중)','구분(소)','년','월','주차','하자상세','조치결과'];
+
+function openModal(data, title){
+  document.getElementById('modal-title').textContent=title;
+  document.getElementById('modal-count').textContent=`${data.length.toLocaleString()}건`;
+  const th=MODAL_COLS.map(c=>`<th>${c}</th>`).join('');
+  const rows=data.map(r=>'<tr>'+MODAL_COLS.map(c=>{
+    let v=r[c]??'';
+    if(v instanceof Date) v=v.toLocaleDateString('ko-KR');
+    return `<td>${v}</td>`;
+  }).join('')+'</tr>').join('');
+  document.getElementById('modal-table').innerHTML=`<thead><tr>${th}</tr></thead><tbody>${rows}</tbody>`;
+  const ov=document.getElementById('modal-overlay');
+  ov.style.display='flex';
+}
+
+let pkgChartInst = null;
+function openPkgChartModal(cat1) {
+  const yr = document.getElementById('ay').value;
+  const br = document.getElementById('gb').value;
+  const data = filtered(yr, br);
+
+  // 대상 포장처 목록
+  const targets = Object.entries(PKG_MAP)
+    .filter(([, m]) => m.cat1 === cat1)
+    .map(([k, m]) => ({ key: k, label: cat1 === '내작' ? m.cat2 : k }));
+
+  // label별 월별 집계
+  const labelSet = [...new Set(targets.map(t => t.label))];
+  const moData = {};
+  labelSet.forEach(l => { moData[l] = Array(12).fill(0); });
+  data.forEach(r => {
+    const pkg = r['포장'] ? String(r['포장']).trim() : '';
+    const t = targets.find(x => x.key === pkg);
+    if (!t) return;
+    const mi = MONTHS.indexOf(r['월'] || '');
+    if (mi >= 0) moData[t.label][mi]++;
+  });
+
+  // 외작은 합계 기준 상위 10개만
+  let displayLabels = labelSet;
+  if (cat1 === '외작') {
+    displayLabels = labelSet
+      .map(l => ({ l, tot: moData[l].reduce((s, v) => s + v, 0) }))
+      .sort((a, b) => b.tot - a.tot)
+      .slice(0, 10)
+      .map(x => x.l);
+  }
+
+  const usedMonths = MONTHS.map((_, mi) => displayLabels.some(l => moData[l][mi] > 0));
+  const labels = MONTHS.filter((_, mi) => usedMonths[mi]);
+
+  const PALETTE = ['#4A6FA0','#3A9475','#7268B8','#B06848','#9A8030','#B84848','#3A4F62','#5DBAAC','#8AACBF','#5A8090'];
+  const datasets = displayLabels.map((l, i) => ({
+    label: l,
+    data: moData[l].filter((_, mi) => usedMonths[mi]),
+    borderColor: PALETTE[i % PALETTE.length],
+    backgroundColor: PALETTE[i % PALETTE.length] + '22',
+    borderWidth: 2, pointRadius: 3, tension: 0.3, fill: false,
+  }));
+
+  document.getElementById('chart-modal-title').textContent =
+    cat1 === '내작' ? '내작 — 공장별 월별 추이' : '외작 — 업체별 월별 추이';
+  document.getElementById('chart-modal-sub').textContent =
+    cat1 === '외작' && labelSet.length > 10 ? `(상위 10개 / 전체 ${labelSet.length}개 업체)` : '';
+
+  if (pkgChartInst) { pkgChartInst.destroy(); pkgChartInst = null; }
+  pkgChartInst = new Chart(document.getElementById('chart-modal-canvas'), {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 13 } } },
+        datalabels: { display: false }
+      },
+      scales: {
+        x: { ticks:{color:'#888',font:{size:12}}, grid:{color:'rgba(0,0,0,0.04)'} },
+        y: { ticks:{color:'#888',font:{size:12}}, grid:{color:'rgba(0,0,0,0.06)'}, beginAtZero:true }
+      }
+    },
+    plugins: [ChartDataLabels]
+  });
+
+  document.getElementById('chart-modal-overlay').style.display = 'flex';
+}
+
+function closeChartModal() {
+  document.getElementById('chart-modal-overlay').style.display = 'none';
+  if (pkgChartInst) { pkgChartInst.destroy(); pkgChartInst = null; }
+}
+
+function closeModal(){
+  document.getElementById('modal-overlay').style.display='none';
+  document.getElementById('modal-table').innerHTML='';
+  document.getElementById('modal-summary').innerHTML='';
+}
+
+function xtTogLg(lg){ if(xtColLg.has(lg))xtColLg.delete(lg);else xtColLg.add(lg); renderXT(); }
+function xtTogMd(key){ if(xtColMd.has(key))xtColMd.delete(key);else xtColMd.add(key); renderXT(); }
+function xtTogMonth(mi){ if(xtMonthExp.has(mi))xtMonthExp.delete(mi);else xtMonthExp.add(mi); renderXT(); }
+
+function xtToggleAll(){
+  xtAllOpen=!xtAllOpen;
+  xtColLg.clear(); xtColMd.clear();
+  if(!xtAllOpen && raw.length) uniq(raw,'구분(대)').forEach(l=>xtColLg.add(l));
+  document.getElementById('xtbtn').textContent=xtAllOpen?'모두 접기':'모두 펴기';
+  renderXT();
+}
+
+// ── 품목별 분석 ──────────────────────────────────────────────────────────────
+
+function renderItemAnalysis() {
+  if(!raw.length) return;
+  const yr = document.getElementById('ay').value;
+  const br = document.getElementById('gb').value;
+  const topN = parseInt(document.getElementById('itop').value) || 15;
+  const data = filtered(yr, br);
+  document.getElementById('item-n-lbl').textContent = topN;
+  renderItemBar(data, topN);
+  renderSeriesTable(data, 20);
+}
+
+function renderItemBar(data, topN) {
+  dc('item-bar');
+  const g = groupBy(data, '부품명');
+  const sorted = Object.entries(g).filter(([k])=>k&&k.trim()!=='').sort((a,b)=>b[1]-a[1]).slice(0, topN);
+  if(!sorted.length) return;
+  document.getElementById('item-bar-wrap').style.height = Math.max(300, sorted.length * 30 + 40) + 'px';
+  charts['item-bar'] = new Chart(document.getElementById('item-bar'), {
+    type: 'bar',
+    data: {
+      labels: sorted.map(e=>e[0]),
+      datasets: [{
+        data: sorted.map(e=>e[1]),
+        backgroundColor: sorted.map((_,i)=> i===0 ? '#3A4F62' : '#8AACBF'),
+        borderWidth: 0,
+        borderRadius: 3
+      }]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      onClick: (evt, els) => { if(els.length) openPartModal(sorted[els[0].index][0]); },
+      onHover: (evt, els) => { evt.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
+      plugins: {
+        legend: {display:false},
+        tooltip: {callbacks:{
+          label: ctx => ` ${ctx.parsed.x.toLocaleString()}건`,
+          footer: () => ['클릭하여 제품코드 보기']
+        }},
+        datalabels: {display:false}
+      },
+      scales: {
+        x: {ticks:{color:'#888',font:{size:13}}, grid:{color:'rgba(0,0,0,0.05)'}},
+        y: {ticks:{color:'#333',font:{size:14}}, grid:{display:false}}
+      }
+    },
+    plugins: [ChartDataLabels]
+  });
+}
+
+function openPartModal(partName) {
+  const yr = document.getElementById('ay').value;
+  const br = document.getElementById('gb').value;
+  const data = filtered(yr, br).filter(r => r['부품명'] === partName);
+
+  const g = {};
+  data.forEach(r => {
+    const code  = r['제품코드'] ? String(r['제품코드']).trim() : '(코드 없음)';
+    const color = r['색상']     ? String(r['색상']).trim()     : '(색상 없음)';
+    const key = code + '\x00' + color;
+    if (!g[key]) g[key] = { code, color, cnt: 0 };
+    g[key].cnt++;
+  });
+  const sortedCodes = Object.values(g).sort((a, b) => b.cnt - a.cnt);
+  const tot = data.length;
+  const maxV = sortedCodes.length > 0 ? sortedCodes[0].cnt : 1;
+  const uniqueCodes = new Set(sortedCodes.map(e => e.code)).size;
+
+  document.getElementById('modal-summary').innerHTML = `
+    <div style="display:flex;gap:10px;padding:14px 16px 0;">
+      <div style="flex:1;background:#f8f9fa;border:1px solid #edf0f4;border-radius:7px;padding:11px;text-align:center;">
+        <div style="font-size:13px;color:#888;margin-bottom:4px;">총 접수</div>
+        <div style="font-size:24px;font-weight:700;color:#1a1a1a;">${tot.toLocaleString()}건</div>
+      </div>
+      <div style="flex:1;background:#f8f9fa;border:1px solid #edf0f4;border-radius:7px;padding:11px;text-align:center;">
+        <div style="font-size:13px;color:#888;margin-bottom:4px;">제품코드 수</div>
+        <div style="font-size:24px;font-weight:700;color:#1a1a1a;">${uniqueCodes}종</div>
+      </div>
+    </div>`;
+
+  const rows = sortedCodes.map(({ code, color, cnt }) => {
+    const pct  = tot > 0 ? Math.round(cnt / tot * 100) : 0;
+    const barW = Math.round(cnt / maxV * 100);
+    return `<tr onmouseover="this.style.background='#f6f8fc'" onmouseout="this.style.background=''">
+      <td style="padding:7px 12px;border-bottom:1px solid #f0f2f5;color:#333;font-size:15px;">${code}</td>
+      <td style="padding:7px 12px;border-bottom:1px solid #f0f2f5;color:#555;font-size:15px;">${color}</td>
+      <td style="padding:7px 16px;border-bottom:1px solid #f0f2f5;min-width:130px;">
+        <div style="height:8px;background:#e8ecef;border-radius:2px;overflow:hidden;">
+          <div style="width:${barW}%;height:100%;background:#3A4F62;border-radius:2px;"></div>
+        </div>
+      </td>
+      <td style="padding:7px 12px;border-bottom:1px solid #f0f2f5;text-align:right;font-weight:600;color:#333;font-size:15px;white-space:nowrap;">${cnt.toLocaleString()}</td>
+      <td style="padding:7px 12px;border-bottom:1px solid #f0f2f5;text-align:right;color:#888;font-size:13px;">${pct}%</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('modal-title').textContent = `${partName}  —  제품코드 · 색상별 접수`;
+  document.getElementById('modal-count').textContent = sortedCodes.length + '행';
+  document.getElementById('modal-table').innerHTML = `
+    <thead><tr>
+      <th style="position:sticky;top:0;z-index:1;background:#f3f4f6;padding:8px 12px;font-weight:600;color:#555;border-bottom:2px solid #dde1e8;text-align:left;">제품코드</th>
+      <th style="position:sticky;top:0;z-index:1;background:#f3f4f6;padding:8px 12px;font-weight:600;color:#555;border-bottom:2px solid #dde1e8;text-align:left;">색상</th>
+      <th style="position:sticky;top:0;z-index:1;background:#f3f4f6;padding:8px 16px;border-bottom:2px solid #dde1e8;"></th>
+      <th style="position:sticky;top:0;z-index:1;background:#f3f4f6;padding:8px 12px;font-weight:600;color:#555;border-bottom:2px solid #dde1e8;text-align:right;">건수</th>
+      <th style="position:sticky;top:0;z-index:1;background:#f3f4f6;padding:8px 12px;font-weight:600;color:#555;border-bottom:2px solid #dde1e8;text-align:right;">비율</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>`;
+  document.getElementById('modal-overlay').style.display = 'flex';
+}
+
+function renderPkgAnalysis() {
+  if (!raw.length) return;
+  const yr = document.getElementById('ay').value;
+  const br = document.getElementById('gb').value;
+  const data = filtered(yr, br);
+
+  // ── KPI 카드 ──
+  const cat1cnt = {내작:0, 외작:0};
+  data.forEach(r => {
+    const m = PKG_MAP[r['포장']] || {};
+    if (m.cat1) cat1cnt[m.cat1] = (cat1cnt[m.cat1] || 0) + 1;
+  });
+  const tot = (cat1cnt.내작 || 0) + (cat1cnt.외작 || 0);
+  const extPct = tot > 0 ? Math.round((cat1cnt.외작 || 0) / tot * 100) : 0;
+  document.getElementById('pkg-kpi-row').innerHTML = [
+    ['내작', cat1cnt.내작 || 0, '#3A4F62', '내작'],
+    ['외작', cat1cnt.외작 || 0, '#9A8030', '외작'],
+    ['외작 비율', extPct + '%', '#888', null],
+  ].map(([lbl, val, col, cat1]) => {
+    const clickable = cat1 ? `onclick="openPkgChartModal('${cat1}')" style="flex:1;background:#f8f9fa;border:1px solid #edf0f4;border-radius:7px;padding:10px;text-align:center;cursor:pointer;" onmouseover="this.style.background='#eef2f7'" onmouseout="this.style.background='#f8f9fa'"` : `style="flex:1;background:#f8f9fa;border:1px solid #edf0f4;border-radius:7px;padding:10px;text-align:center;"`;
+    return `<div ${clickable}>
+      <div style="font-size:13px;color:#888;margin-bottom:3px;">${lbl}${cat1 ? ' <span style="font-size:11px;color:#bbb;">▶ 추이</span>' : ''}</div>
+      <div style="font-size:22px;font-weight:700;color:${col};">${typeof val === 'number' ? val.toLocaleString() + '건' : val}</div>
+    </div>`;
+  }).join('');
+
+  // ── 월별 추이 (cat2 기준) ──
+  dc('pkg-trend');
+  const cat2list = ['1공장','2공장','외작'];
+  const moData = {};
+  cat2list.forEach(c => { moData[c] = Array(12).fill(0); });
+  data.forEach(r => {
+    const m = PKG_MAP[r['포장']];
+    if (!m) return;
+    const mi = MONTHS.indexOf(r['월'] || '');
+    if (mi >= 0) moData[m.cat2][mi]++;
+  });
+  const usedMonths = MONTHS.map((_, mi) => cat2list.some(c => moData[c][mi] > 0));
+  const labels = MONTHS.filter((_, mi) => usedMonths[mi]);
+  charts['pkg-trend'] = new Chart(document.getElementById('pkg-trend'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: cat2list.map(c => ({
+        label: c,
+        data: moData[c].filter((_, mi) => usedMonths[mi]),
+        borderColor: PKG_CAT2_C[c],
+        backgroundColor: PKG_CAT2_C[c] + '22',
+        borderWidth: 2, pointRadius: 3, tension: 0.3, fill: false,
+      }))
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position:'top', labels:{ boxWidth:12, font:{size:13} } },
+        datalabels: { display: false }
+      },
+      scales: {
+        x: { ticks:{color:'#888',font:{size:12}}, grid:{color:'rgba(0,0,0,0.04)'} },
+        y: { ticks:{color:'#888',font:{size:12}}, grid:{color:'rgba(0,0,0,0.06)'}, beginAtZero:true }
+      }
+    },
+    plugins: [ChartDataLabels]
+  });
+
+  // ── 포장처별 건수 막대 ──
+  dc('pkg-bar');
+  const pkgG = {};
+  data.forEach(r => {
+    const k = r['포장'] ? String(r['포장']).trim() : '(미분류)';
+    pkgG[k] = (pkgG[k] || 0) + 1;
+  });
+  const pkgSorted = Object.entries(pkgG).sort((a, b) => b[1] - a[1]);
+  document.getElementById('pkg-bar-wrap').style.height = Math.max(220, pkgSorted.length * 26 + 40) + 'px';
+  charts['pkg-bar'] = new Chart(document.getElementById('pkg-bar'), {
+    type: 'bar',
+    data: {
+      labels: pkgSorted.map(([k]) => k),
+      datasets: [{
+        data: pkgSorted.map(([, v]) => v),
+        backgroundColor: pkgSorted.map(([k]) => {
+          const m = PKG_MAP[k];
+          return m ? PKG_CAT2_C[m.cat2] : '#bbb';
+        }),
+        borderWidth: 0, borderRadius: 3
+      }]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      onClick: (evt, els) => {
+        if (!els.length) return;
+        const pkg = pkgSorted[els[0].index][0];
+        const d = data.filter(r => (r['포장'] ? String(r['포장']).trim() : '(미분류)') === pkg);
+        openModal(d, '포장처: ' + pkg);
+      },
+      onHover: (evt, els) => { evt.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.x.toLocaleString()}건` } },
+        datalabels: { display: false }
+      },
+      scales: {
+        x: { ticks:{color:'#888',font:{size:12}}, grid:{color:'rgba(0,0,0,0.05)'} },
+        y: { ticks:{color:'#333',font:{size:13}}, grid:{display:false} }
+      }
+    },
+    plugins: [ChartDataLabels]
+  });
+}
+
+function renderSeriesTable(data, limit) {
+  const g = groupBy(data, '시리즈');
+  const sorted = Object.entries(g).filter(([k])=>k&&k.trim()!=='').sort((a,b)=>b[1]-a[1]).slice(0, limit);
+  const tot = data.length;
+  document.getElementById('series-table').innerHTML =
+    `<thead><tr>
+      <th style="position:sticky;top:0;background:#f3f4f6;padding:7px 10px;font-size:14px;font-weight:600;color:#555;border-bottom:2px solid #dde1e8;text-align:left;">시리즈</th>
+      <th style="position:sticky;top:0;background:#f3f4f6;padding:7px 10px;font-size:14px;font-weight:600;color:#555;border-bottom:2px solid #dde1e8;text-align:right;">건수</th>
+      <th style="position:sticky;top:0;background:#f3f4f6;padding:7px 10px;font-size:14px;font-weight:600;color:#555;border-bottom:2px solid #dde1e8;text-align:right;">비율</th>
+    </tr></thead><tbody>` +
+    sorted.map(([k,v])=>{
+      const pct = tot > 0 ? Math.round(v/tot*100) : 0;
+      return `<tr onclick="showSeriesDetail('${esc(k)}')" style="cursor:pointer;" onmouseover="this.style.background='#f6f8fc'" onmouseout="this.style.background=''">
+        <td style="padding:5px 10px;border-bottom:1px solid #f0f2f5;color:#333;">${k}</td>
+        <td style="padding:5px 10px;border-bottom:1px solid #f0f2f5;text-align:right;font-weight:600;color:#333;">${v.toLocaleString()}</td>
+        <td style="padding:5px 10px;border-bottom:1px solid #f0f2f5;text-align:right;color:#888;">${pct}%</td>
+      </tr>`;
+    }).join('') + '</tbody>';
+}
+
+function showSeriesDetail(series) {
+  const yr = document.getElementById('ay').value;
+  const br = document.getElementById('gb').value;
+  const base = filtered(yr, br);
+  const d = series === '기타'
+    ? base.filter(r => !r['시리즈'] || String(r['시리즈']).trim() === '' || r['시리즈'] === '기타')
+    : base.filter(r => r['시리즈'] === series);
+  openModal(d, '시리즈: ' + series);
+}
+
+function showAllSeries() {
+  const yr = document.getElementById('ay').value;
+  const br = document.getElementById('gb').value;
+  const data = filtered(yr, br);
+  const g = groupBy(data, '시리즈');
+  const sorted = Object.entries(g).filter(([k])=>k&&k.trim()!=='').sort((a,b)=>b[1]-a[1]);
+  const tot = data.length;
+  const rows = sorted.map(([k,v])=>{
+    const pct = tot > 0 ? Math.round(v/tot*100) : 0;
+    return `<tr onclick="showSeriesDetail('${esc(k)}')" style="cursor:pointer;" onmouseover="this.style.background='#f6f8fc'" onmouseout="this.style.background=''">
+      <td style="padding:5px 10px;border-bottom:1px solid #f0f2f5;">${k}</td>
+      <td style="padding:5px 10px;border-bottom:1px solid #f0f2f5;text-align:right;font-weight:600;">${v.toLocaleString()}</td>
+      <td style="padding:5px 10px;border-bottom:1px solid #f0f2f5;text-align:right;color:#888;">${pct}%</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('modal-title').textContent = '시리즈별 전체 집계';
+  document.getElementById('modal-count').textContent = sorted.length + '개 시리즈';
+  document.getElementById('modal-table').innerHTML =
+    `<thead><tr>
+      <th style="position:sticky;top:0;z-index:1;background:#f3f4f6;padding:7px 10px;font-weight:600;color:#555;border-bottom:2px solid #dde1e8;text-align:left;">시리즈</th>
+      <th style="position:sticky;top:0;z-index:1;background:#f3f4f6;padding:7px 10px;font-weight:600;color:#555;border-bottom:2px solid #dde1e8;text-align:right;">건수</th>
+      <th style="position:sticky;top:0;z-index:1;background:#f3f4f6;padding:7px 10px;font-weight:600;color:#555;border-bottom:2px solid #dde1e8;text-align:right;">비율</th>
+    </tr></thead><tbody>${rows}</tbody>`;
+  document.getElementById('modal-overlay').style.display = 'flex';
+}
+
+function showAllParts() {
+  const yr = document.getElementById('ay').value;
+  const br = document.getElementById('gb').value;
+  const data = filtered(yr, br);
+  const g = groupBy(data, '부품명');
+  const sorted = Object.entries(g).filter(([k])=>k&&k.trim()!=='').sort((a,b)=>b[1]-a[1]);
+  const tot = data.length;
+  const rows = sorted.map(([k,v])=>{
+    const pct = tot > 0 ? Math.round(v/tot*100) : 0;
+    return `<tr onmouseover="this.style.background='#f6f8fc'" onmouseout="this.style.background=''">
+      <td style="padding:5px 10px;border-bottom:1px solid #f0f2f5;">${k}</td>
+      <td style="padding:5px 10px;border-bottom:1px solid #f0f2f5;text-align:right;font-weight:600;">${v.toLocaleString()}</td>
+      <td style="padding:5px 10px;border-bottom:1px solid #f0f2f5;text-align:right;color:#888;">${pct}%</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('modal-title').textContent = '부품명별 전체 집계';
+  document.getElementById('modal-count').textContent = sorted.length + '개 부품';
+  document.getElementById('modal-table').innerHTML =
+    `<thead><tr>
+      <th style="position:sticky;top:0;z-index:1;background:#f3f4f6;padding:7px 10px;font-weight:600;color:#555;border-bottom:2px solid #dde1e8;text-align:left;">부품명</th>
+      <th style="position:sticky;top:0;z-index:1;background:#f3f4f6;padding:7px 10px;font-weight:600;color:#555;border-bottom:2px solid #dde1e8;text-align:right;">건수</th>
+      <th style="position:sticky;top:0;z-index:1;background:#f3f4f6;padding:7px 10px;font-weight:600;color:#555;border-bottom:2px solid #dde1e8;text-align:right;">비율</th>
+    </tr></thead><tbody>${rows}</tbody>`;
+  document.getElementById('modal-overlay').style.display = 'flex';
+}
+</script>
+</body>
+</html>
