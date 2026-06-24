@@ -123,6 +123,11 @@ table.xt td.cell-prev-avg{background:#EEEEEE;color:#1a1a1a;font-weight:700;borde
 table.xt td.cell-cur-sum{background:#EEEEEE;color:#1a1a1a;font-weight:700;border-left:1.5px solid #777777;cursor:pointer;}
 table.xt td.cell-cur-sum:hover{background:#E0E0E0;}
 table.xt td.cell-cur-avg{background:#EEEEEE;color:#1a1a1a;font-weight:700;}
+table.xt td.cell-yoy{background:#EEEEEE;font-weight:700;font-size:13px;text-align:right;white-space:nowrap;border-left:1.5px solid #aaa;padding:0 6px;}
+table.xt td.cell-yoy.yoy-up{color:#B84848;}
+table.xt td.cell-yoy.yoy-dn{color:#3A9475;}
+table.xt td.cell-yoy.yoy-eq{color:#999;}
+table.xt th.th-yoy{background:#3A4F62;color:#fff;font-size:12px;border-left:1.5px solid #aaa;}
 /* ── Zone C: 월별 데이터 ── */
 table.xt td.cell-sum{text-align:right;font-weight:600;border-right:1.5px solid #777777;width:46px;background:#C2D3E0;color:#3A4F62;cursor:pointer;}
 table.xt td.cell-sum:hover{background:#B5C9D8;}
@@ -396,6 +401,7 @@ table.xt td.total-sum{color:#3A4F62;}
   </div>
 </div>
 
+<script src="data.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
@@ -1030,6 +1036,7 @@ function renderXT() {
     }
   });
   h1+=`<th rowspan="2" class="th-sum-h th-cur">합계</th><th rowspan="2" class="th-avg-h th-cur">평균*</th>`;
+  if(showPrev) h1+=`<th rowspan="2" class="th-yoy">전년<br>동월비</th>`;
   document.getElementById('xt-thead').innerHTML=hasH2?`<tr>${h1}</tr><tr>${h2}</tr>`:`<tr>${h1}</tr>`;
 
   // Colgroup
@@ -1043,13 +1050,32 @@ function renderXT() {
     tCols+=n;
   });
   cgHTML+=`<col style="width:46px"><col style="width:46px">`;
+  if(showPrev) cgHTML+=`<col style="width:56px">`;
   document.getElementById('xt-cg').innerHTML=cgHTML;
-  const tW=160+(showPrev?92:0)+tCols*COL_W+92;
+  const tW=160+(showPrev?92:0)+tCols*COL_W+92+(showPrev?56:0);
   const scrollEl=document.querySelector('.xt-scroll');
   const cW=scrollEl?scrollEl.clientWidth-2:900;
   document.querySelector('table.xt').style.width=Math.max(tW,cW)+'px';
 
   // ── helpers ──
+  function getPrevSamePeriodT(lg,md,sm){
+    if(!prevTab) return 0;
+    const endMi = latestMoIdx >= 0 ? latestMoIdx : 11;
+    function moSum(c){ return c ? c.mo.slice(0,endMi+1).reduce((a,b)=>a+b,0) : 0; }
+    if(sm) return moSum(prevTab[lg]?.[md]?.[sm]);
+    if(md){ const s=prevTab[lg]?.[md]; return s ? Object.values(s).reduce((a,c)=>a+moSum(c),0) : 0; }
+    if(!prevTab[lg]) return 0;
+    return Object.values(prevTab[lg]).flatMap(Object.values).reduce((a,c)=>a+moSum(c),0);
+  }
+  function yoyCell(curT,lg,md,sm){
+    if(!showPrev) return '';
+    const prevT=getPrevSamePeriodT(lg,md,sm);
+    if(!prevT) return `<td class="cell-yoy yoy-eq">–</td>`;
+    const pct=Math.round((curT-prevT)/prevT*100);
+    const cls=pct>0?'yoy-up':pct<0?'yoy-dn':'yoy-eq';
+    const sign=pct>0?'+':'';
+    return `<td class="cell-yoy ${cls}">${sign}${pct}%</td>`;
+  }
   function getPrevT(lg,md,sm){
     if(!prevTab) return 0;
     if(sm) return prevTab[lg]?.[md]?.[sm]?.t||0;
@@ -1093,7 +1119,7 @@ function renderXT() {
         <td colspan="2" class="cell-sub-txt">소계</td>
         ${showPrev?prevCells(lgPrevT):''}
         ${lgMo.map((v,mi)=>moTds(v,mi,lgWk,availWks,0,lg,'','')).join('')}
-        ${curCells(lgMo,lgT,lg,'','')}
+        ${curCells(lgMo,lgT,lg,'','')}${yoyCell(lgT,lg,'','')}
       </tr>`;
       return;
     }
@@ -1115,7 +1141,7 @@ function renderXT() {
           <td colspan="2" class="cell-mid-col" onclick="xtTogMd('${esc(mdKey)}')">▶ ${md}</td>
           ${showPrev?prevCells(mdPrevT):''}
           ${mdMo.map((v,mi)=>moTds(v,mi,mdWk,availWks,0,lg,md,'')).join('')}
-          ${curCells(mdMo,mdT,lg,md,'')}
+          ${curCells(mdMo,mdT,lg,md,'')}${yoyCell(mdT,lg,md,'')}
         </tr>`;
         firstLg=false; return;
       }
@@ -1131,7 +1157,7 @@ function renderXT() {
           <td class="cell-sm">${sm}</td>
           ${showPrev?prevCells(smPrevT):''}
           ${c.mo.map((v,mi)=>moTds(v,mi,c.wk,availWks,maxMo,lg,md,sm)).join('')}
-          ${curCells(c.mo,c.t,lg,md,sm)}
+          ${curCells(c.mo,c.t,lg,md,sm)}${yoyCell(c.t,lg,md,sm)}
         </tr>`;
         firstLg=false;
       });
@@ -1141,7 +1167,7 @@ function renderXT() {
       <td colspan="3" class="cell-sub-txt">소계</td>
       ${showPrev?prevCells(lgPrevT):''}
       ${lgMo.map((v,mi)=>moTds(v,mi,lgWk,availWks,0,lg,'','')).join('')}
-      ${curCells(lgMo,lgT,lg,'','')}
+      ${curCells(lgMo,lgT,lg,'','')}${yoyCell(lgT,lg,'','')}
     </tr>`;
   });
 
@@ -1149,7 +1175,7 @@ function renderXT() {
     <td colspan="3" class="cell-total-txt">합계</td>
     ${showPrev?prevCells(gPrevT):''}
     ${gMo.map((v,mi)=>moTds(v,mi,gWk,availWks,0,'','','')).join('')}
-    ${curCells(gMo,gT,'','','')}
+    ${curCells(gMo,gT,'','','')}${yoyCell(gT,'','','')}
   </tr>`;
 
   document.getElementById('xtb').innerHTML=html;
@@ -1617,6 +1643,18 @@ function showAllParts() {
     </tr></thead><tbody>${rows}</tbody>`;
   document.getElementById('modal-overlay').style.display = 'flex';
 }
+
+// ── 내장 데이터 자동 로드 ────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  if (typeof EMBEDDED_DATA === 'undefined' || !EMBEDDED_DATA.length) return;
+  raw = EMBEDDED_DATA.filter(r => r['구분(대)'] && r['년']);
+  document.getElementById('fbadge').textContent = '고객클레임 누적(0624)';
+  initFilters();
+  show('screen-drop','none');
+  show('screen-dash','block');
+  document.getElementById('filter-bar').style.display='flex';
+  upd();
+});
 </script>
 </body>
 </html>
